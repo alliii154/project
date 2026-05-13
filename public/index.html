@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dropout Prediction</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            display: none;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .probabilities {
+            margin-top: 15px;
+        }
+        .prob-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .prob-label {
+            width: 100px;
+            font-weight: bold;
+        }
+        .prob-value {
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        .bar {
+            flex: 1;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            margin-left: 10px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            background-color: #007bff;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎓 Student Dropout & Academic Success Predictor</h1>
+        <p>This application predicts whether a student will <strong>Graduate</strong>, <strong>Enroll</strong>, or <strong>Dropout</strong> based on their academic and demographic details.</p>
+
+        <form id="predictionForm">
+            <div class="form-group">
+                <label for="cu2_approved">Units Approved (2nd Sem):</label>
+                <input type="number" id="cu2_approved" name="cu2_approved" min="0" max="30" value="5" required>
+            </div>
+
+            <div class="form-group">
+                <label for="cu2_grade">Grade (2nd Sem):</label>
+                <input type="number" id="cu2_grade" name="cu2_grade" min="0" max="20" step="0.1" value="12.0" required>
+            </div>
+
+            <div class="form-group">
+                <label for="cu2_enrolled">Units Enrolled (2nd Sem):</label>
+                <input type="number" id="cu2_enrolled" name="cu2_enrolled" min="0" max="30" value="6" required>
+            </div>
+
+            <div class="form-group">
+                <label for="tuition_fees">Tuition Fees up to date?</label>
+                <select id="tuition_fees" name="tuition_fees" required>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="scholar">Scholar applicant?</label>
+                <select id="scholar" name="scholar" required>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="debtor">Is Debtor?</label>
+                <select id="debtor" name="debtor" required>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="age">Age at Enrollment:</label>
+                <input type="number" id="age" name="age" min="17" max="70" value="20" required>
+            </div>
+
+            <div class="form-group">
+                <label for="gender">Gender:</label>
+                <select id="gender" name="gender" required>
+                    <option value="Female">Female</option>
+                    <option value="Male">Male</option>
+                </select>
+            </div>
+
+            <button type="submit">Predict Student Outcome</button>
+        </form>
+
+        <div id="result" class="result">
+            <h3>Prediction Result</h3>
+            <p id="predictionText"></p>
+            <p id="confidenceText"></p>
+            <div class="probabilities">
+                <h4>Probability Distribution</h4>
+                <div id="probBars"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('predictionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const formData = new FormData(e.target);
+            const data = {
+                cu2_approved: parseInt(formData.get('cu2_approved')),
+                cu2_grade: parseFloat(formData.get('cu2_grade')),
+                cu2_enrolled: parseInt(formData.get('cu2_enrolled')),
+                tuition_fees: formData.get('tuition_fees'),
+                scholar: formData.get('scholar'),
+                debtor: formData.get('debtor'),
+                age: parseInt(formData.get('age')),
+                gender: formData.get('gender')
+            };
+
+            try {
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                displayResult(result);
+            } catch (error) {
+                console.error('Error:', error);
+                displayError('An error occurred while making the prediction. Please try again.');
+            }
+        });
+
+        function displayResult(result) {
+            const resultDiv = document.getElementById('result');
+            const predictionText = document.getElementById('predictionText');
+            const confidenceText = document.getElementById('confidenceText');
+            const probBars = document.getElementById('probBars');
+
+            predictionText.textContent = `Predicted: ${result.prediction}`;
+            confidenceText.textContent = `Confidence: ${result.confidence.toFixed(1)}%`;
+
+            // Clear previous bars
+            probBars.innerHTML = '';
+
+            // Create probability bars
+            for (const [status, prob] of Object.entries(result.probabilities)) {
+                const barDiv = document.createElement('div');
+                barDiv.className = 'prob-bar';
+
+                const label = document.createElement('span');
+                label.className = 'prob-label';
+                label.textContent = status;
+
+                const value = document.createElement('span');
+                value.className = 'prob-value';
+                value.textContent = `${prob.toFixed(1)}%`;
+
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+
+                const fill = document.createElement('div');
+                fill.className = 'bar-fill';
+                fill.style.width = `${prob}%`;
+
+                bar.appendChild(fill);
+                barDiv.appendChild(label);
+                barDiv.appendChild(value);
+                barDiv.appendChild(bar);
+                probBars.appendChild(barDiv);
+            }
+
+            // Set result class based on prediction
+            resultDiv.className = 'result';
+            if (result.prediction === 'Dropout') {
+                resultDiv.classList.add('error');
+            } else if (result.prediction === 'Enrolled') {
+                resultDiv.classList.add('warning');
+            } else {
+                resultDiv.classList.add('success');
+            }
+
+            resultDiv.style.display = 'block';
+        }
+
+        function displayError(message) {
+            const resultDiv = document.getElementById('result');
+            const predictionText = document.getElementById('predictionText');
+            const confidenceText = document.getElementById('confidenceText');
+            const probBars = document.getElementById('probBars');
+
+            predictionText.textContent = message;
+            confidenceText.textContent = '';
+            probBars.innerHTML = '';
+
+            resultDiv.className = 'result error';
+            resultDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

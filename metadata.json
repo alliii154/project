@@ -1,0 +1,6 @@
+{
+  "name": "Student Dropout Prediction ML",
+  "description": "Predicting student dropout and academic success using ML models like XGBoost, Random Forest, and SVM. Based on the UCI dataset.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
